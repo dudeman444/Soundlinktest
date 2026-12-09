@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sound Link</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;500;600&amp;display=swap">
+<meta name="claude:search" content="Sound Link is a small tool that sends a short code between phones as audio, like a modem chirp. One mode plays the sound through the speaker and the other listens with the microphone and shows a link. It has a clean white, silver and blue design with a small red dot. Also known as data over sound or an acoustic QR code.">
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<style>
+:root{--bg:#f4f6f9;--surface:#e4e8ee;--ink:#14243d;--mute:#667487;--line:#d2d9e3;--accent:#d62839;--btn:#1d4fa3;--on-ink:#fff;--ok:#2a6fd6}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1420;--surface:#162234;--ink:#e8eef7;--mute:#8b9bb2;--line:#243349;--accent:#ff4d5e;--btn:#2f6fd6;--on-ink:#fff;--ok:#6aa8ff}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Unbounded",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;min-height:100vh;padding:32px 20px 48px;display:flex;justify-content:center;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:420px}
+h1{font-size:32px;font-weight:600;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 28px;font-size:16px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border-radius:999px;padding:4px;margin-bottom:28px}
+.tabs button{border:0;background:transparent;color:var(--mute);font:500 15px inherit;font-family:inherit;padding:10px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.card{margin-bottom:24px}
+label{display:block;font-weight:500;font-size:14px;color:var(--mute);margin:0 0 8px}
+input,select{width:100%;font:16px inherit;font-family:inherit;padding:14px 16px;border:1px solid transparent;border-radius:14px;background:var(--surface);color:var(--ink);margin-bottom:18px;appearance:none;-webkit-appearance:none}
+input:focus,select:focus{border-color:var(--accent);outline:none}
+.btn{display:block;width:100%;text-align:center;text-decoration:none;font:600 16px inherit;font-family:inherit;padding:16px;border:0;border-radius:999px;background:var(--btn);color:var(--on-ink);cursor:pointer;transition:opacity .2s}
+.btn:hover{opacity:.88}
+.btn.alt{background:var(--surface);color:var(--ink)}
+.btn+.btn{margin-top:10px}
+canvas{width:100%;height:96px;display:block;margin-bottom:16px;border-radius:16px;background:var(--surface)}
+#status{color:var(--mute);font-size:15px;margin:0 0 20px;min-height:1.5em;text-align:center}
+.ticket{background:var(--surface);border-radius:20px;padding:22px;margin-bottom:24px}
+.ticket .lbl{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.ticket .lbl:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.ticket .tok{font:600 32px "Space Grotesk",ui-sans-serif,system-ui,sans-serif;letter-spacing:.04em;word-break:break-all;margin:10px 0 2px}
+.ticket .url{color:var(--mute);font-size:14px;word-break:break-all;margin:0 0 20px}
+.note{color:var(--mute);font-size:14px}
+details{border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:500;list-style:none;margin-bottom:14px}
+summary::-webkit-details-marker{display:none}
+body{font-size:14px;font-weight:400}
+h1{font-size:30px;font-weight:600;line-height:1.1}
+.sub{font-size:13px}
+.tabs button{font-size:13px}
+label,.ticket .lbl,summary,.note{font-size:12px}
+.btn{font-size:14px}
+#status{font-size:13px}
+.ticket .url{font-size:11px}
+.ticket .tok{font-family:"Unbounded",ui-sans-serif,system-ui,sans-serif;font-size:24px;font-weight:600}
+.linkbox{border-top:1px solid var(--line);padding-top:20px}
+h1:after{content:"";display:inline-block;width:.26em;height:.26em;border-radius:50%;background:var(--accent);margin-left:.2em;vertical-align:.08em}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Sound Link</h1>
+<p class="sub">Share a link through the air.</p>
+
+<div class="tabs" role="tablist">
+  <button role="tab" id="tabRx" aria-selected="true">Receive</button>
+  <button role="tab" id="tabTx" aria-selected="false">Broadcast</button>
+</div>
+
+<section id="rx">
+  <div class="card">
+    <canvas id="spec" width="600" height="96" aria-label="Live audio spectrum"></canvas>
+    <p id="status" role="status" aria-live="polite">Not listening</p>
+    <button class="btn" id="listen">Start listening</button>
+  </div>
+  <div class="ticket" id="result" hidden>
+    <div class="lbl">Link received</div>
+    <div class="tok" id="tok"></div>
+    <p class="url" id="url"></p>
+    <a class="btn" id="open" target="_blank" rel="noopener">Open link</a>
+    <button class="btn alt" id="copy">Copy link</button>
+  </div>
+</section>
+
+<section id="tx" hidden>
+  <div class="card">
+    <input id="token" type="hidden" value="x7Kq2">
+    <label for="repeat">Repeat</label>
+    <select id="repeat">
+      <option value="3">3 times</option>
+      <option value="5" selected>5 times</option>
+      <option value="10">10 times</option>
+      <option value="0">Until stopped</option>
+    </select>
+    <p id="txStatus" role="status" aria-live="polite" class="note" style="text-align:center;margin:0 0 20px">Turn the volume up, then broadcast.</p>
+    <button class="btn" id="send">Broadcast</button>
+  </div>
+</section>
+
+<div class="linkbox">
+  <label for="base">Link</label>
+  <input id="base" value="" placeholder="Paste your link here" inputmode="url" autocomplete="off" spellcheck="false">
+  <p class="note" style="margin:-6px 0 0">Phones open exactly this address when they hear the broadcast.</p>
+</div>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var SYM=0.09, MARK_F=1400, MARK_T=0.4, BASE_F=1800, STEP=100, HALF=50, MAXLEN=24;
+
+// ---- settings (optional storage) ----
+try{var s=localStorage.getItem("sl_link");if(s)$("base").value=s}catch(e){}
+$("base").addEventListener("change",function(){try{localStorage.setItem("sl_link",$("base").value)}catch(e){}});
+
+// ---- tabs ----
+function tab(rx){
+  $("tabRx").setAttribute("aria-selected",rx);$("tabTx").setAttribute("aria-selected",!rx);
+  $("rx").hidden=!rx;$("tx").hidden=rx;
+}
+$("tabRx").onclick=function(){tab(true)};$("tabTx").onclick=function(){tab(false)};
+
+// ---- protocol ----
+function crc8(a){var c=0;for(var i=0;i<a.length;i++){c^=a[i];for(var k=0;k<8;k++)c=(c&128)?((c<<1)^7)&255:(c<<1)&255}return c}
+function freq(pos,nib){return BASE_F+nib*STEP+(pos%2)*HALF}
+function encode(str){
+  var b=[str.length];for(var i=0;i<str.length;i++)b.push(str.charCodeAt(i));b.push(crc8(b));
+  var n=[];b.forEach(function(x){n.push(x>>4,x&15)});return n;
+}
+
+// ---- broadcast ----
+var txCtx=null,txOsc=null,txTimer=null;
+function stopTx(){
+  clearTimeout(txTimer);
+  try{txOsc&&txOsc.stop()}catch(e){}
+  try{txCtx&&txCtx.close()}catch(e){}
+  txOsc=txCtx=null;$("send").textContent="Broadcast";
+}
+$("send").onclick=function(){
+  if(txCtx){stopTx();$("txStatus").textContent="Stopped.";return}
+  var tk=$("token").value.trim();
+  if(!/^[A-Za-z0-9_-]{1,24}$/.test(tk)){$("txStatus").textContent="Use 1 to 24 letters, numbers, - or _.";return}
+  var reps=parseInt($("repeat").value,10),nibs=encode(tk);
+  var AC=window.AudioContext||window.webkitAudioContext;
+  txCtx=new AC();if(txCtx.resume)txCtx.resume();
+  txOsc=txCtx.createOscillator();var g=txCtx.createGain();
+  txOsc.type="sine";txOsc.connect(g);g.connect(txCtx.destination);g.gain.value=0;
+  var burst=MARK_T+nibs.length*SYM,gap=1.2,t=txCtx.currentTime+0.15,n=reps||200;
+  txOsc.frequency.setValueAtTime(MARK_F,t);
+  for(var r=0;r<n;r++){
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.9,t+0.01);
+    txOsc.frequency.setValueAtTime(MARK_F,t);
+    var u=t+MARK_T;
+    for(var i=0;i<nibs.length;i++)txOsc.frequency.setValueAtTime(freq(i,nibs[i]),u+i*SYM);
+    g.gain.setValueAtTime(0.9,t+burst-0.01);g.gain.linearRampToValueAtTime(0,t+burst);
+    t+=burst+gap;
+  }
+  txOsc.start();txOsc.stop(t);
+  $("send").textContent="Stop";
+  $("txStatus").textContent="Broadcasting "+tk+"…";
+  txTimer=setTimeout(function(){stopTx();$("txStatus").textContent="Done."},(t-txCtx.currentTime)*1000+200);
+};
+
+// ---- receive ----
+var rxCtx=null,stream=null,an=null,buf=null,poll=null,binHz=0;
+var st="idle",mStart=0,lastM=0,t0=0,syms=[],need=0,lastTok="",lastTokAt=0;
+var cv=$("spec"),cx=cv.getContext("2d");
+
+function en(f){var b=Math.round(f/binHz),m=-200;for(var k=-1;k<=1;k++){var v=buf[b+k];if(v>m)m=v}return m}
+function setStatus(s){$("status").textContent=s}
+
+function frame(){
+  an.getFloatFrequencyData(buf);
+  var now=performance.now(),i;
+  // spectrum
+  var lo=Math.round(1200/binHz),hi=Math.round(3500/binHz),w=cv.width/(hi-lo);
+  var cs=getComputedStyle(document.body);
+  cx.clearRect(0,0,cv.width,cv.height);
+  var mx=-200;
+  for(i=lo;i<hi;i++){
+    var h=Math.max(0,Math.min(1,(buf[i]+100)/70));
+    cx.fillStyle=(Math.abs(i*binHz-MARK_F)<60)?cs.getPropertyValue("--accent"):cs.color;
+    cx.globalAlpha=.7;cx.fillRect((i-lo)*w,cv.height*(1-h),Math.max(1,w-.5),cv.height*h);
+    if(i*binHz>1700&&buf[i]>mx)mx=buf[i];
+  }
+  cx.globalAlpha=1;
+  var m=en(MARK_F),isM=m>-80&&m>mx+6;
+
+  if(st==="idle"){
+    if(isM){st="marker";mStart=lastM=now;setStatus("Signal heard…")}
+  }else if(st==="marker"){
+    if(isM)lastM=now;
+    else if(now-lastM>40){
+      if(lastM-mStart>=200){st="data";t0=lastM-20;syms=[];need=0}
+      else{st="idle";setStatus("Beep-boop, listening…")}
+    }
+  }else if(st==="data"){
+    for(;;){
+      var k=syms.length,target=t0+(k+0.75)*SYM*1000;
+      if(now<target)break;
+      if(now-target>60){fail();return}
+      var best=-1,bv=-200;
+      for(var nb=0;nb<16;nb++){var v=en(freq(k,nb));if(v>bv){bv=v;best=nb}}
+      syms.push(bv>-90?best:-1);
+      if(syms.length===2&&syms[0]>=0&&syms[1]>=0){
+        var len=syms[0]*16+syms[1];
+        if(len<1||len>MAXLEN){fail();return}
+        need=2*(len+2);
+      }
+      if(syms.length===2&&!need){fail();return}
+      if(need&&syms.length>=need){finish();return}
+    }
+  }
+}
+function fail(){st="idle";setStatus("Signal was too noisy. Waiting for the next one…")}
+function finish(){
+  st="idle";var by=[];
+  for(var i=0;i<syms.length;i+=2){
+    if(syms[i]<0||syms[i+1]<0){fail();return}
+    by.push(syms[i]*16+syms[i+1]);
+  }
+  var crc=by.pop();
+  if(crc8(by)!==crc){fail();return}
+  var tk=String.fromCharCode.apply(null,by.slice(1));
+  if(!/^[A-Za-z0-9_-]+$/.test(tk)){fail();return}
+  var now=Date.now();
+  if(tk===lastTok&&now-lastTokAt<5000){lastTokAt=now;setStatus("Beep-boop, listening…");return}
+  lastTok=tk;lastTokAt=now;
+  var url=$("base").value.trim();if(!url){setStatus("Signal received, but no link is set. Add one below.");return}
+  $("tok").textContent=(function(){try{return new URL(url).hostname}catch(e){return tk}})();$("url").textContent=url;
+  $("open").href=url;$("result").hidden=false;
+  setStatus("Link received. Still listening…");
+  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+}
+
+async function startRx(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){
+    setStatus("Microphone blocked. Allow microphone access for this page and try again.");return;
+  }
+  var AC=window.AudioContext||window.webkitAudioContext;
+  rxCtx=new AC();if(rxCtx.resume)await rxCtx.resume();
+  var src=rxCtx.createMediaStreamSource(stream);
+  an=rxCtx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;an.minDecibels=-110;an.maxDecibels=-10;
+  src.connect(an);buf=new Float32Array(an.frequencyBinCount);binHz=rxCtx.sampleRate/an.fftSize;
+  st="idle";poll=setInterval(frame,10);
+  $("listen").textContent="Stop listening";setStatus("Beep-boop, listening…");
+}
+function stopRx(){
+  clearInterval(poll);poll=null;
+  if(stream)stream.getTracks().forEach(function(t){t.stop()});
+  if(rxCtx)rxCtx.close();rxCtx=stream=null;
+  cx.clearRect(0,0,cv.width,cv.height);
+  $("listen").textContent="Start listening";setStatus("Not listening");
+}
+$("listen").onclick=function(){poll?stopRx():startRx()};
+$("copy").onclick=function(){
+  var u=$("url").textContent;
+  (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){$("copy").textContent="Copied"},function(){$("copy").textContent="Copy failed"});
+  setTimeout(function(){$("copy").textContent="Copy link"},1500);
+};
+})();
+</script>
+</body>
+</html>
